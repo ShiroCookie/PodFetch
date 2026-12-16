@@ -9,7 +9,7 @@ import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import '../i18n/i18n'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import 'react-native-reanimated'
 
 import { AudioPlayer } from '@/components/AudioPlayer'
@@ -26,7 +26,16 @@ import { useStore } from '@/store/store'
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync()
 
-const queryClient = new QueryClient()
+// Diagnostics: release builds swallow query errors; log every one of them.
+const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+        onError: (error, query) => {
+            const detail =
+                error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ''}` : String(error)
+            console.error(`[podfetch] query ${JSON.stringify(query.queryKey)} failed: ${detail}`)
+        },
+    }),
+})
 
 const CastSessionWatcher = () => {
     useCastSessionPolling()

@@ -73,6 +73,21 @@ const OnlineHome = () => {
 
                 {problem && <ConnectionNotice problem={problem} />}
 
+                {/* Diagnostics: show errors that are neither auth nor network. */}
+                {(
+                    [
+                        ['podcasts', podcasts.error],
+                        ['timeline', timeline.error],
+                        ['lastwatched', lastWatched.error],
+                    ] as [string, unknown][]
+                )
+                    .filter(([, error]) => error)
+                    .map(([name, error]) => (
+                        <AppText key={name} selectable style={{ color: 'red' }}>
+                            {`${name}: ${error instanceof Error ? `${error.name}: ${error.message}` : JSON.stringify(error)}`}
+                        </AppText>
+                    ))}
+
                 {(lastWatched.isLoading || inProgress.length > 0) && (
                     <View>
                         <SectionHeader title={t('continue-listening')} />
@@ -130,3 +145,17 @@ const styles = StyleSheet.create({
         gap: 30,
     },
 })
+
+/** Diagnostics: show a render error instead of a blank screen. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+    return (
+        <Screen>
+            <ScrollView contentContainerStyle={styles.content}>
+                <AppText selectable style={{ color: 'red' }}>
+                    {`${error.name}: ${error.message}\n\n${error.stack ?? ''}`}
+                </AppText>
+                <AppText onPress={() => void retry()}>Retry</AppText>
+            </ScrollView>
+        </Screen>
+    )
+}
