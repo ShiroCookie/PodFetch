@@ -39,11 +39,12 @@ const authMiddleware: Middleware = {
     },
     // openapi-fetch hands the response body to the caller as `error`, which often is empty
     // for 401/403; throw instead so screens can tell a rejected login from other failures.
+    // Return nothing otherwise: a returned response counts as a replacement and must pass
+    // `instanceof Response`, which the responses of Expo's fetch on Android do not.
     async onResponse({ response }) {
         if (response.status === 401 || response.status === 403) {
             throw new AuthError(response.status)
         }
-        return response
     },
 }
 

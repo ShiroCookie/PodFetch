@@ -1,5 +1,5 @@
 import { useStore } from '@/store/store'
-import { mockApi, requests, requestsTo } from '@/test/api'
+import { fetchMock, mockApi, requests, requestsTo } from '@/test/api'
 import {
     $api,
     exchangeOidcCode,
@@ -46,6 +46,27 @@ describe('$api', () => {
             'https://first.example/api/v1/podcasts',
             'https://second.example/api/v1/podcasts',
         ])
+    })
+
+    // Expo's fetch on Android answers with its own response class, which is no
+    // `instanceof Response`; openapi-fetch throws if a middleware returns such an object.
+    it('reads responses that are not instanceof Response', async () => {
+        const answer = new Response(JSON.stringify([{ id: 'p1' }]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        })
+        const expoLike = new Proxy(answer, {
+            getPrototypeOf: () => Object.prototype,
+            get: (target, property) => {
+                const value = Reflect.get(target, property, target)
+                return typeof value === 'function' ? value.bind(target) : value
+            },
+        })
+        expect(expoLike instanceof Response).toBe(false)
+        fetchMock.mockImplementationOnce(async () => expoLike)
+        useStore.setState({ serverUrl: 'https://pod.example' })
+
+        await expect(runQuery('/api/v1/podcasts')).resolves.toEqual([{ id: 'p1' }])
     })
 
     it('sends basic auth credentials', async () => {
